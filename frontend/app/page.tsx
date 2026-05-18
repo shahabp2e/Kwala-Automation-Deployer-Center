@@ -10,8 +10,8 @@ import UploadModal from '@/components/UploadModal';
 import ToastContainer, { useToast } from '@/components/Toast';
 import type { WorkflowInfo, LogEntry, Stats } from '@/lib/types';
 
-// Connect EventSource directly to backend to avoid Next.js proxy buffering SSE
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001';
+
+import { PUBLIC_BACKEND_URL as BACKEND } from '@/lib/config';
 
 export default function Dashboard() {
   const [workflows,      setWorkflows]      = useState<WorkflowInfo[]>([]);

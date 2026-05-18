@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 
-const API = process.env.BACKEND_URL || 'http://localhost:3001';
+import { BACKEND_URL as API } from '@/lib/config';
 
 export async function POST(request: Request) {
   const body        = await request.blob();

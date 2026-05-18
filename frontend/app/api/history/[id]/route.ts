@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const API = process.env.BACKEND_URL || 'http://localhost:3001';
+import { BACKEND_URL as API } from '@/lib/config';
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   const res  = await fetch(`${API}/history/${params.id}`);

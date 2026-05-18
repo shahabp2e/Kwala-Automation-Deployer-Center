@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-const API = process.env.BACKEND_URL || 'http://localhost:3001';
+import { BACKEND_URL as API } from '@/lib/config';
 
 export async function POST() {
   const res  = await fetch(`${API}/deploy-all`, { method: 'POST' });
