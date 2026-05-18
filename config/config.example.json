@@ -1,0 +1,28 @@
+{
+  "network": {
+    "rpcUrl": "https://your-rpc-endpoint.example.com",
+    "chainId": 1905
+  },
+  "contract": {
+    "address": "0xYOUR_CONTRACT_ADDRESS"
+  },
+  "deployment": {
+    "gasPrice": "1000000000",
+    "gasLimit": "3000000"
+  },
+  "api": {
+    "statusApiBase": "https://your-api-base/workflow",
+    "chaincodeApiBase": "https://your-api-base/workflow/chaincode",
+    "actionLogApiBase": "https://your-api-base/workflow/actionLog/view/list",
+    "statusCheckInterval": 5000,
+    "maxStatusChecks": 60
+  },
+  "performance": {
+    "requestsPerSecond": 1,
+    "totalDurationSeconds": 1
+  },
+  "results": {
+    "outputDirectory": "./results",
+    "fileFormat": "json"
+  }
+}

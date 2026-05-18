@@ -1,0 +1,37 @@
+# ── Dependencies ──────────────────────────────────────────────────────────────
+node_modules/
+
+# ── Secrets & credentials ─────────────────────────────────────────────────────
+config/credentials.json
+config/config.json
+
+# ── User data (not part of source) ───────────────────────────────────────────
+data/yaml_workflows/*.yaml
+data/yaml_workflows/*.yml
+
+# ── Database ──────────────────────────────────────────────────────────────────
+data/kwala.db
+data/kwala.db-shm
+data/kwala.db-wal
+
+# ── Environment ───────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Excluded directories ──────────────────────────────────────────────────────
+framework/
+web/
+
+# ── OS & editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
