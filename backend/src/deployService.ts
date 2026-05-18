@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { ethers } from 'ethers';
 import fs from 'fs/promises';
+import { mkdirSync, existsSync } from 'fs';
 import path from 'path';
 import { logEmitter, LogEntry } from './logEmitter';
 import { workflowState, WorkflowStatus } from './workflowState';
@@ -11,6 +12,8 @@ import logger from './logger';
 export const YAML_DIR = process.env.YAML_DIR
   ? path.resolve(process.env.YAML_DIR)
   : path.join(__dirname, '..', '..', 'data', 'yaml_workflows');
+
+if (!existsSync(YAML_DIR)) mkdirSync(YAML_DIR, { recursive: true });
 
 const VERIFY_URL    = process.env.VERIFY_URL    || 'https://kwala-test.kalp.network/workflow/verify';
 const RECHARGE_BASE = process.env.RECHARGE_BASE || 'https://kwala-test.kalp.network/user/recharge';

@@ -1,0 +1,41 @@
+version: '3.9'
+
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - '3001:3001'
+    environment:
+      PORT: 3001
+      RPC_URL: ${RPC_URL}
+      CHAIN_ID: ${CHAIN_ID}
+      CONTRACT_ADDRESS: ${CONTRACT_ADDRESS}
+      GAS_PRICE: ${GAS_PRICE:-1000000000}
+      GAS_LIMIT: ${GAS_LIMIT:-3000000}
+      STATUS_API_BASE: ${STATUS_API_BASE}
+      VERIFY_URL: ${VERIFY_URL}
+      RECHARGE_BASE: ${RECHARGE_BASE}
+      STATUS_CHECK_INTERVAL: ${STATUS_CHECK_INTERVAL:-5000}
+      MAX_STATUS_CHECKS: ${MAX_STATUS_CHECKS:-60}
+      DEPLOYER_PRIVATE_KEY: ${DEPLOYER_PRIVATE_KEY}
+      YAML_DIR: /data/yaml_workflows
+      DB_PATH: /data/kwala.db
+    volumes:
+      - kwala_data:/data
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL:-http://localhost:3001}
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      BACKEND_URL: http://backend:3001
+    depends_on:
+      - backend
+
+volumes:
+  kwala_data:

@@ -4,7 +4,7 @@ import cors from 'cors';
 import multer from 'multer';
 import fs from 'fs';
 import path from 'path';
-import { initDb, queryHistory, getDeploymentWithLogs, getStats, getLastDeploymentPerFile } from './db';
+import { initDb, queryHistory, getDeploymentWithLogs, getStats, getLastDeploymentPerFile, getClient } from './db';
 import { logEmitter, LogEntry } from './logEmitter';
 import { workflowState, WorkflowStatus } from './workflowState';
 import { deployWorkflow, getWorkflowFiles, getWalletInfo, YAML_DIR } from './deployService';
@@ -25,6 +25,7 @@ const upload = multer({
 
 const app  = express();
 const PORT = parseInt(process.env.PORT || '3001', 10);
+let server: ReturnType<typeof app.listen>;
 
 app.use(cors());
 app.use(express.json());
@@ -187,9 +188,23 @@ async function start() {
   }
   logger.info(`Hydrated workflowState: ${lastStatuses.size} workflow(s) restored from DB`);
 
-  app.listen(PORT, () => logger.info(`Kwala backend → http://localhost:${PORT}`));
+  server = app.listen(PORT, () => logger.info(`Kwala backend → http://localhost:${PORT}`));
 }
 
-process.on('SIGTERM', () => { logger.info('Shutting down…'); process.exit(0); });
+function shutdown(signal: string) {
+  logger.info(`${signal} received — shutting down gracefully…`);
+  server.close(() => {
+    logger.info('HTTP server closed');
+    const db = getClient();
+    db.close();
+    logger.info('DB connection closed');
+    process.exit(0);
+  });
+  // Force exit if drain takes too long
+  setTimeout(() => { logger.warn('Forced exit after 10s'); process.exit(1); }, 10_000);
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT',  () => shutdown('SIGINT'));
 
 start();

@@ -28,7 +28,8 @@ export default function Dashboard() {
   const [copied,         setCopied]         = useState(false);
   const [showUpload,     setShowUpload]     = useState(false);
 
-  const eventSourceRef = useRef<EventSource | null>(null);
+  const eventSourceRef  = useRef<EventSource | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { toasts, add: addToast, remove: removeToast } = useToast();
 
   // Filter workflows based on search
@@ -89,6 +90,14 @@ export default function Dashboard() {
         try {
           const entry: LogEntry = JSON.parse(e.data);
           setLogs(prev => [...prev.slice(-500), entry]);
+          // Debounce refresh — batch rapid log events into one fetch
+          if (entry.level === 'success' || entry.level === 'error') {
+            if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+            refreshTimerRef.current = setTimeout(() => {
+              fetchWorkflows();
+              fetchStats();
+            }, 300);
+          }
         } catch { /* ignore parse errors */ }
       };
     };
@@ -98,7 +107,7 @@ export default function Dashboard() {
       clearTimeout(retryTimer);
       eventSourceRef.current?.close();
     };
-  }, []);
+  }, [fetchWorkflows, fetchStats]);
 
   // Track Deploy All active state
   useEffect(() => {

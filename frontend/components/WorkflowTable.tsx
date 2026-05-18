@@ -82,11 +82,19 @@ function StatusBadge({ status }: { status: WorkflowStatus }) {
 }
 
 export default function WorkflowTable({ workflows, onDeploy, onDeployAll, isDeployingAll }: Props) {
-  const deployedCount = workflows.filter(w => w.status === 'deployed').length;
+  // A workflow being re-deployed (already has a txHash) still counts as Deployed.
+  // Active only counts workflows deploying for the first time (no prior txHash).
+  const deployedCount = workflows.filter(w =>
+    w.status === 'deployed' ||
+    ((w.status === 'verifying' || w.status === 'deploying') && !!w.txHash)
+  ).length;
   const failedCount   = workflows.filter(w => w.status === 'failed').length;
-  const activeCount   = workflows.filter(w => w.status === 'verifying' || w.status === 'deploying').length;
+  const activeCount   = workflows.filter(w =>
+    (w.status === 'verifying' || w.status === 'deploying') && !w.txHash
+  ).length;
 
-  const isInProgress = (s: WorkflowStatus) => s === 'verifying' || s === 'deploying';
+  const isInProgress  = (s: WorkflowStatus) => s === 'verifying' || s === 'deploying';
+  const anyInProgress = workflows.some(w => isInProgress(w.status));
 
   return (
     <div className="flex flex-col h-full">
@@ -114,9 +122,9 @@ export default function WorkflowTable({ workflows, onDeploy, onDeployAll, isDepl
         <h2 className="font-semibold text-white">Workflows</h2>
         <button
           onClick={onDeployAll}
-          disabled={isDeployingAll || activeCount > 0}
+          disabled={isDeployingAll || anyInProgress}
           className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{ background: isDeployingAll || activeCount > 0 ? '#4B2D7A' : 'linear-gradient(135deg, #6B3FA0, #8B5CF6)' }}
+          style={{ background: isDeployingAll || anyInProgress ? '#4B2D7A' : 'linear-gradient(135deg, #6B3FA0, #8B5CF6)' }}
         >
           {isDeployingAll ? (
             <><Loader2 size={14} className="animate-spin" /> Deploying All…</>
