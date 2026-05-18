@@ -1,9 +1,8 @@
 # ── Dependencies ──────────────────────────────────────────────────────────────
 node_modules/
 
-# ── Secrets & credentials ─────────────────────────────────────────────────────
-config/credentials.json
-config/config.json
+# ── Config directory (all managed via .env) ──────────────────────────────────
+config/
 
 # ── User data (not part of source) ───────────────────────────────────────────
 data/yaml_workflows/*.yaml

@@ -7,10 +7,8 @@ import path from 'path';
 import { initDb, queryHistory, getDeploymentWithLogs, getStats, getLastDeploymentPerFile } from './db';
 import { logEmitter, LogEntry } from './logEmitter';
 import { workflowState, WorkflowStatus } from './workflowState';
-import { deployWorkflow, getWorkflowFiles, getWalletInfo } from './deployService';
+import { deployWorkflow, getWorkflowFiles, getWalletInfo, YAML_DIR } from './deployService';
 import logger from './logger';
-
-const YAML_DIR = path.join(__dirname, '..', '..', 'data', 'yaml_workflows');
 
 const upload = multer({
   storage: multer.diskStorage({

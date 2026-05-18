@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { ethers } from 'ethers';
 import fs from 'fs/promises';
 import path from 'path';
@@ -7,37 +8,30 @@ import { processYaml } from './yamlProcessor';
 import { createDeployment, updateDeployment, saveLog } from './db';
 import logger from './logger';
 
-// ── Paths (framework-independent, relative to project root) ──────────────────
-// __dirname = backend/src → ../.. = project root (Kwala Automation/)
-const ROOT        = path.join(__dirname, '..', '..');
-const CONFIG_PATH = path.join(ROOT, 'config', 'config.json');
-const CREDS_PATH  = path.join(ROOT, 'config', 'credentials.json');
-const YAML_DIR    = path.join(ROOT, 'data', 'yaml_workflows');
+export const YAML_DIR = process.env.YAML_DIR
+  ? path.resolve(process.env.YAML_DIR)
+  : path.join(__dirname, '..', '..', 'data', 'yaml_workflows');
 
-const VERIFY_URL  = 'https://kwala-test.kalp.network/workflow/verify';
-const RECHARGE_BASE = 'https://kwala-test.kalp.network/user/recharge';
+const VERIFY_URL    = process.env.VERIFY_URL    || 'https://kwala-test.kalp.network/workflow/verify';
+const RECHARGE_BASE = process.env.RECHARGE_BASE || 'https://kwala-test.kalp.network/user/recharge';
 
-interface AppConfig {
-  network:    { rpcUrl: string; chainId: number };
-  contract:   { address: string };
-  deployment: { gasPrice: string; gasLimit: string };
-  api:        { statusApiBase: string; statusCheckInterval: number; maxStatusChecks: number };
-}
-interface Credentials { deployer: { privateKey: string } }
+function getEnvConfig() {
+  const rpcUrl          = process.env.RPC_URL;
+  const chainId         = parseInt(process.env.CHAIN_ID || '0', 10);
+  const contractAddress = process.env.CONTRACT_ADDRESS;
+  const gasPrice        = process.env.GAS_PRICE             || '1000000000';
+  const gasLimit        = process.env.GAS_LIMIT             || '3000000';
+  const statusApiBase   = process.env.STATUS_API_BASE       || '';
+  const statusCheckInterval = parseInt(process.env.STATUS_CHECK_INTERVAL || '5000', 10);
+  const maxStatusChecks     = parseInt(process.env.MAX_STATUS_CHECKS     || '60',   10);
+  const privateKey      = process.env.DEPLOYER_PRIVATE_KEY;
 
-let _config: AppConfig | null = null;
-let _creds:  Credentials | null = null;
+  if (!rpcUrl)          throw new Error('RPC_URL env var is required');
+  if (!chainId)         throw new Error('CHAIN_ID env var is required');
+  if (!contractAddress) throw new Error('CONTRACT_ADDRESS env var is required');
+  if (!privateKey)      throw new Error('DEPLOYER_PRIVATE_KEY env var is required');
 
-async function loadConfig() {
-  if (!_config || !_creds) {
-    const [c, r] = await Promise.all([
-      fs.readFile(CONFIG_PATH, 'utf-8'),
-      fs.readFile(CREDS_PATH,  'utf-8'),
-    ]);
-    _config = JSON.parse(c);
-    _creds  = JSON.parse(r);
-  }
-  return { config: _config!, credentials: _creds! };
+  return { rpcUrl, chainId, contractAddress, gasPrice, gasLimit, statusApiBase, statusCheckInterval, maxStatusChecks, privateKey };
 }
 
 export async function getWorkflowFiles(): Promise<string[]> {
@@ -56,7 +50,7 @@ export async function getWorkflowFiles(): Promise<string[]> {
 // ── Wallet balance helpers ────────────────────────────────────────────────────
 
 async function getBalance(rpcUrl: string, address: string, timeoutMs = 5000): Promise<number> {
-  const ctrl = new AbortController();
+  const ctrl  = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res  = await fetch(rpcUrl, {
@@ -77,7 +71,6 @@ async function rechargeBalance(rpcUrl: string, address: string): Promise<{ succe
     const url = `${RECHARGE_BASE}/${address.toLowerCase()}`;
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     if (!res.ok) throw new Error(`Recharge API returned HTTP ${res.status}`);
-    // Wait for balance to be reflected on-chain
     await new Promise(r => setTimeout(r, 2000));
     const balance = await getBalance(rpcUrl, address);
     return { success: true, balance };
@@ -100,10 +93,10 @@ async function checkAndRecharge(
 }
 
 export async function getWalletInfo(): Promise<{ address: string; balance: string }> {
-  const { config, credentials } = await loadConfig();
-  const wallet = new ethers.Wallet(credentials.deployer.privateKey);
+  const { rpcUrl, privateKey } = getEnvConfig();
+  const wallet = new ethers.Wallet(privateKey);
   try {
-    const balance = await getBalance(config.network.rpcUrl, wallet.address);
+    const balance = await getBalance(rpcUrl, wallet.address);
     return { address: wallet.address, balance: balance.toFixed(4) };
   } catch {
     return { address: wallet.address, balance: '—' };
@@ -113,9 +106,12 @@ export async function getWalletInfo(): Promise<{ address: string; balance: strin
 // ── Main deploy function ──────────────────────────────────────────────────────
 
 export async function deployWorkflow(filename: string): Promise<void> {
-  const { config, credentials } = await loadConfig();
-  const wallet = new ethers.Wallet(credentials.deployer.privateKey);
+  const {
+    rpcUrl, chainId, contractAddress, gasPrice, gasLimit,
+    statusApiBase, statusCheckInterval, maxStatusChecks, privateKey,
+  } = getEnvConfig();
 
+  const wallet = new ethers.Wallet(privateKey);
   const rawYaml = await fs.readFile(path.join(YAML_DIR, filename), 'utf-8');
   const { yaml: processedYaml, name: workflowName } = processYaml(rawYaml, wallet.address);
 
@@ -158,9 +154,7 @@ export async function deployWorkflow(filename: string): Promise<void> {
   // ── Phase 0: Balance check & auto-recharge ───────────────────────────────────
   await emit('info', '   Checking wallet balance...');
   try {
-    const { success, balance, recharged, error } = await checkAndRecharge(
-      config.network.rpcUrl, wallet.address, 0.01,
-    );
+    const { success, balance, recharged, error } = await checkAndRecharge(rpcUrl, wallet.address, 0.01);
     if (!success) {
       await emit('warning', `   Balance check failed: ${error} — proceeding anyway`);
     } else if (recharged) {
@@ -194,7 +188,7 @@ export async function deployWorkflow(filename: string): Promise<void> {
   await setState('deploying');
   let nonce: string;
   try {
-    const nRes  = await fetch(config.network.rpcUrl, {
+    const nRes  = await fetch(rpcUrl, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_getTransactionCount', params: [wallet.address, 'pending'], id: Date.now() }),
     });
@@ -214,15 +208,13 @@ export async function deployWorkflow(filename: string): Promise<void> {
     const iface = new ethers.Interface(['function deployWorkflow(string calldata yaml, string calldata version)']);
     const data  = iface.encodeFunctionData('deployWorkflow', [processedYaml, 'v2']);
     const tx    = {
-      to: config.contract.address, nonce: parseInt(nonce, 16), data,
-      chainId: config.network.chainId,
-      gasPrice: BigInt(config.deployment.gasPrice),
-      gasLimit: BigInt(config.deployment.gasLimit),
+      to: contractAddress, nonce: parseInt(nonce, 16), data,
+      chainId, gasPrice: BigInt(gasPrice), gasLimit: BigInt(gasLimit),
       value: 0n, type: 0,
     };
     await emit('info', '   Signing & sending transaction...');
     const signedTx = await wallet.signTransaction(tx);
-    const sRes     = await fetch(config.network.rpcUrl, {
+    const sRes     = await fetch(rpcUrl, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_sendRawTransaction', params: [signedTx], id: Date.now() }),
     });
@@ -242,13 +234,12 @@ export async function deployWorkflow(filename: string): Promise<void> {
 
   // ── Phase 4: Poll status ─────────────────────────────────────────────────────
   await emit('info', '   Polling for deployment status...');
-  const maxChecks = config.api.maxStatusChecks; // 60 × 5s = 5 min
   let finalStatus = 'UNKNOWN';
 
-  for (let i = 0; i < maxChecks; i++) {
-    await new Promise(r => setTimeout(r, config.api.statusCheckInterval));
+  for (let i = 0; i < maxStatusChecks; i++) {
+    await new Promise(r => setTimeout(r, statusCheckInterval));
     try {
-      const stRes  = await fetch(`${config.api.statusApiBase}/${workflowName}/status`);
+      const stRes  = await fetch(`${statusApiBase}/${workflowName}/status`);
       const stData = await stRes.json() as { status?: string };
       finalStatus  = stData.status || 'UNKNOWN';
       if (i % 3 === 0) await emit('info', `   Status: ${finalStatus}`);
@@ -272,5 +263,5 @@ export async function deployWorkflow(filename: string): Promise<void> {
   }
 
   await setState('failed', txHash, `Timeout — final: ${finalStatus}`);
-  await emit('error', `   Timeout after ${maxChecks} checks. Final status: ${finalStatus}`);
+  await emit('error', `   Timeout after ${maxStatusChecks} checks. Final status: ${finalStatus}`);
 }
